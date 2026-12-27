@@ -394,7 +394,17 @@ Swagger documentation: http://localhost:8000/docs
 
 ## Evaluation Contract
 
-### Actor Creation
+### Test Logins and Evaluation Actor Creation
+
+This backend uses JWT-based authentication.
+
+For competition evaluation, test customers, restaurants
+and riders can be generated through POST /api/eval/actors.
+
+The endpoint returns actor IDs and JWT tokens for authenticated
+API requests. No predefined username or password is required.
+
+The evaluation endpoint is enabled on the deployed cloud instance.
 
 POST /api/eval/actors
 
@@ -595,6 +605,28 @@ api python -m scripts.simulator \
 --arrival-seconds 180 \
 --deadline-seconds 240
 ```
+## Feature Status
+
+| Feature | Status |
+|---|---|
+| JWT authentication and role authorization | Implemented and tested |
+| Order lifecycle and idempotency | Implemented and tested |
+| Asynchronous rider dispatch | Implemented and tested |
+| Concurrent assignment protection | Implemented and tested |
+| Rider capacity enforcement | Implemented and tested |
+| Offer expiry and automatic reassignment | Implemented and tested |
+| GPS tracking and rider presence | Implemented and tested |
+| SSE live tracking and estimated ETA | Implemented and tested |
+| Payment webhook security | Implemented and tested |
+| Grounded AI customer support | Implemented and tested |
+| Intelligent route batching (Bonus) | Implemented and tested |
+| Adaptive surge dispatch (Bonus) | Implemented and tested |
+| Redis rate limiting (Bonus) | Implemented and tested |
+| Persistent worker recovery | Tested locally |
+| Horizontal dispatch worker scaling | Tested locally and on cloud |
+| Live Operations Centre | Deployed and verified |
+| 300-order competition benchmark | Passed locally and on cloud |
+| 1,000-order extended benchmark | Passed locally |
 
 ## Engineering Decisions
 
@@ -618,6 +650,18 @@ api python -m scripts.simulator \
 - Promised delivery deadlines and SLA monitoring.
 - Sustained production-scale throughput benchmarking.
 - Distributed tracing and centralized observability.
+
+## AI Usage Log
+
+| Tool | Purpose |
+|---|---|
+| ChatGPT | Architecture brainstorming and implementation assistance |
+| ChatGPT | Debugging, code review and test case generation |
+| ChatGPT | Documentation and deployment troubleshooting |
+| Groq | Tool-grounded AI customer support |
+
+AI-generated suggestions were reviewed and validated through
+local and cloud testing.
 
 ## Author
 
