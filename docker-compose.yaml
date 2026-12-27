@@ -1,0 +1,60 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000" #Connect port 8000 on your laptop to port 8000 inside the container.
+    env_file:
+      - .env
+    depends_on: #Wait until PostgreSQL and Redis pass their health checks before starting FastAPI
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    ports:
+      - "127.0.0.1:5432:5432" #Connect port 5432 on your laptop to port 5432 inside the container.to establish communication between DBeaver and PostgreSQL.
+    env_file:
+      - .env
+    volumes:  #Containers can be deleted and recreated. Without persistent storage, their stored data may be lost
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck: #Docker checks whether PostgreSQL is accepting connections every five seconds.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    build: .
+    env_file:
+      - .env
+    command: python -m app.worker
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+
+
+  #DBeaver communicates with PostgreSQL through a network connection, not through the filesystem. 
+  #Since PostgreSQL is running inside Docker's isolated network and DBeaver is running directly on our Mac, 
+  #they do not share the same network. Therefore, we use port mapping to make PostgreSQL's container port accessible through a port on our Mac. 
+  #A filesystem path only specifies where files or applications are stored, whereas a network address and port specify where a running service can be accessed.
+  # This is why we use 127.0.0.1:5432:5432 to establish communication between DBeaver and PostgreSQL.

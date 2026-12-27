@@ -1,0 +1,20 @@
+# Private environment variables
+.env
+.env.*
+!.env.example
+
+# Python generated files
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Local editor and macOS files
+.vscode/
+.DS_Store
+
+# Logs
+*.log
