@@ -9,7 +9,95 @@ It combines asynchronous dispatch, transactional concurrency protection,
 adaptive rider assignment, intelligent route batching, real-time tracking,
 secure payments, grounded AI support and live operational monitoring.
 
-## Performance Highlights
+
+## Live Cloud Deployment
+
+Tomato Live is deployed on Railway with independently running
+FastAPI, PostgreSQL, Redis and two dispatch worker replicas.
+
+- [Live Operations Centre](https://tomato-live-production-070b7301.up.railway.app/api/ops/dashboard)
+- [Interactive API Documentation](https://tomato-live-production-070b7301.up.railway.app/docs)
+- [Health Endpoint](https://tomato-live-production-070b7301.up.railway.app/health)
+
+### Verified Cloud Benchmarks
+
+All tests were executed against the deployed Railway backend
+with route batching, adaptive surge dispatch and rate limiting enabled.
+
+| Metric | Single Worker | Dual Workers |
+|---|---:|---:|
+| Simulated riders | 100 | 100 |
+| Orders submitted | 300 | 300 |
+| Orders delivered | 300 | 300 |
+| Completion rate | 100% | 100% |
+| Completion deadline | 120s | 120s |
+| Actual completion time | 100.49s | 99.46s |
+| Average dispatch latency | 2.52s | 2.25s |
+| P50 latency | 2.16s | 1.94s |
+| P95 latency | 6.00s | 5.49s |
+| P99 latency | 7.77s | 7.96s |
+| Maximum dispatch latency | 21.55s | 8.92s |
+| Duplicate assignments | 0 | 0 |
+| Final capacity violations | 0 | 0 |
+| Duplicate response violations | 0 | 0 |
+| Reported errors | 0 | 0 |
+
+Both deployments successfully completed the required
+300-order benchmark within 120 seconds.
+
+The dual-worker run recorded a 10.7% reduction in average
+dispatch latency and a 58.6% reduction in maximum latency
+compared with the single-worker run.
+
+These are observed results from individual benchmark runs,
+not guaranteed scaling improvements or production SLAs.
+
+### Cloud Integration Testing
+
+| Test | Result |
+|---|---|
+| Order API contract and concurrent idempotency | Passed |
+| Authentication and resource authorization | Passed |
+| Payment signature and replay protection | Passed |
+| Concurrent offer acceptance and rider capacity | Passed |
+| Offer expiration and automatic reassignment | Passed |
+| Live SSE tracking and dynamic ETA | Passed |
+| Grounded AI support and tested prompt injection | Passed |
+| Route batching and stale route protection | Passed |
+| Adaptive surge dispatch | Passed |
+| Rider location rate limiting | Passed |
+| Single-worker cloud benchmark | Passed |
+| Dual-worker cloud benchmark | Passed |
+
+### Reproduce the Cloud Benchmark
+
+```bash
+docker compose run --rm --no-deps \
+-e TEST_BASE_URL=https://tomato-live-production-070b7301.up.railway.app \
+-e PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test \
+-v "$PWD/scripts:/app/scripts:ro" \
+api python -m scripts.simulator_cloud \
+--riders 100 \
+--orders 300 \
+--arrival-seconds 90 \
+--deadline-seconds 120
+```
+
+The cloud simulator verifies delivered order states,
+assigned riders and final rider capacity through the deployed API.
+
+### Cloud Evaluation Scope
+
+The deployment is a synthetic competition evaluation environment.
+Payments and deliveries are simulated. The evaluation actor
+endpoint and known mock payment secret are intentionally enabled
+for competition testing and must not be used for real transactions.
+
+The results demonstrate correctness under the tested workloads,
+not sustained production-scale throughput.
+
+
+## Local Performance Highlights
 
 | Metric | Initial Benchmark | All Bonuses Enabled | Extended Stress Test |
 |---|---:|---:|---:|
