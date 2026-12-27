@@ -12,6 +12,7 @@ from app.errors import (
     register_error_handlers,
     ERROR_RESPONSES
 )
+from app.ops import router as ops_router
 
 app = FastAPI(
     title="Tomato Live",
@@ -26,7 +27,7 @@ app.include_router(payments_router)
 app.include_router(riders_router)
 app.include_router(tracking_router)
 app.include_router(support_router)
-
+app.include_router(ops_router)
 
 @app.get("/") #This is a decorator that tells FastAPI:Whenever someone sends an HTTP GET request to /, execute the function below it.
 async def root():

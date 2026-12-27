@@ -4,7 +4,7 @@ import random
 import time
 import statistics
 from uuid import UUID
-
+import math
 import httpx
 from sqlalchemy import select, func
 
@@ -199,7 +199,7 @@ async def main(args):
         # Wait for deliveries until the deadline
         while (
             len(delivered) < args.orders
-            and time.monotonic() - start < 120
+            and time.monotonic() - start < args.deadline_seconds
         ):
             await asyncio.sleep(0.5)
 
@@ -263,9 +263,35 @@ async def main(args):
     print("Delivery completion time:", round(elapsed, 2))
 
     if assigned:
+
+        latencies = sorted(assigned.values())
+
+        def percentile(p):
+            index = math.ceil(p / 100 * len(latencies)) - 1
+            return latencies[index]
         print(
-            "Median dispatch latency:",
-            round(statistics.median(assigned.values()), 2),
+            "Average dispatch latency:",
+            round(statistics.mean(latencies), 2),
+            "seconds"
+        )
+        print(
+            "P50 dispatch latency:",
+            round(percentile(50), 2),
+            "seconds"
+        )
+        print(
+            "P95 dispatch latency:",
+            round(percentile(95), 2),
+            "seconds"
+        )
+        print(
+            "P99 dispatch latency:",
+            round(percentile(99), 2),
+            "seconds"
+        )
+        print(
+            "Max dispatch latency:",
+            round(max(latencies), 2),
             "seconds"
         )
 
@@ -278,7 +304,7 @@ async def main(args):
     assert capacity_violations == 0
     assert not violations
     assert not errors
-    assert elapsed <= 120
+    assert elapsed <= args.deadline_seconds
 
     print("LOAD TEST PASSED")
 
@@ -294,5 +320,9 @@ if __name__ == "__main__":
         type=float,
         default=90
     )
-
+    parser.add_argument(
+        "--deadline-seconds",
+        type=float,
+        default=120
+    )
     asyncio.run(main(parser.parse_args()))

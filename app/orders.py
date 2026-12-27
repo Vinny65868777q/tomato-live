@@ -276,8 +276,11 @@ async def update_order_status(
         if new_status == OrderStatus.ACCEPTED and not order.paid:
             raise HTTPException(409, "Payment required")
 
-        # Release rider capacity after successful delivery
-        if new_status == OrderStatus.DELIVERED:
+        # Synchronize pickup and delivery with rider asignment
+        if new_status in {
+            OrderStatus.PICKED_UP,
+            OrderStatus.DELIVERED
+        }:
 
             rider = await db.scalar(
                 select(Rider)
@@ -288,11 +291,12 @@ async def update_order_status(
             if rider is None or rider.active_orders <= 0:
                 raise HTTPException(409, "Invalid rider assignment")
 
-            rider.active_orders -= 1
+            if new_status == OrderStatus.DELIVERED:
+                rider.active_orders -= 1
 
         # Update the order status
         order.status = new_status
-        
+
         # Queue the order for asynchronous rider dispatch
         if new_status == OrderStatus.READY:
             db.add(
@@ -307,7 +311,7 @@ async def update_order_status(
 #1. Update the order status to READY.
 #2. Insert the order into the dispatch queue.
 #Both operations are performed inside the same database transaction (async with db.begin():). If inserting the dispatch job fails, PostgreSQL rolls back the order status update as well.
- 
+
 #Why is atomicity important here? Without it, an order could become READY but never enter the dispatch queue, meaning no rider would be assigned and the customer would keep waiting.
 
 #Atomicity prevents such partially completed operations and maintains database consistency.

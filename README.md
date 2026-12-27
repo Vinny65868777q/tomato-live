@@ -1,33 +1,44 @@
 # 🍅 Tomato Live
 
-### Concurrent Order Dispatch, Real-Time Tracking & AI-Powered Support
+### Concurrent Food Delivery Dispatch, Real-Time Tracking & AI-Powered Support
 
-Tomato Live is a backend system designed for a food delivery platform
-handling 50,000 daily orders in a city.
+Tomato Live is a backend engineering project designed around the requirements
+of a food delivery platform handling 50,000 orders per day.
 
-It combines asynchronous rider dispatch, concurrency-safe order assignment,
-real-time tracking, secure payment processing and AI-powered customer support.
+It combines asynchronous dispatch, transactional concurrency protection,
+adaptive rider assignment, intelligent route batching, real-time tracking,
+secure payments, grounded AI support and live operational monitoring.
 
 ## Performance Highlights
 
-| Metric | Local Load Test Result |
+| Metric | Initial Benchmark | All Bonuses Enabled | Extended Stress Test |
+|---|---:|---:|---:|
+| Riders simulated | 100 | 100 | 100 |
+| Orders submitted | 300 | 300 | 1,000 |
+| Orders delivered | 300 | 300 | 1,000 |
+| Duplicate assignments | 0 | 0 | 0 |
+| Final capacity violations | 0 | 0 | 0 |
+| Duplicate response violations | 0 | 0 | 0 |
+| Reported errors | 0 | 0 | 0 |
+| Median dispatch latency | 0.96s | 1.13s | 1.19s |
+| Simulation completion | 95.20s | 94.38s | 184.94s |
+
+### Extended Stress Test — Latency Distribution
+
+| Metric | Result |
 |---|---:|
-| Riders simulated | 100 |
-| Orders submitted | 300 |
-| Orders successfully assigned | 300 |
-| Orders successfully delivered | 300 |
-| Duplicate assignments | 0 |
-| Final capacity violations | 0 |
-| Duplicate response violations | 0 |
-| Errors | 0 |
-| Median dispatch latency | 0.96 seconds |
-| Simulation completion time | 95.2 seconds |
+| Average | 1.29s |
+| P50 | 1.19s |
+| P95 | 2.71s |
+| P99 | 3.76s |
+| Maximum | 8.02s |
 
-The test submitted 300 orders over 90 seconds using simulated rider
-movement and accelerated delivery completion.
+The extended test submitted 1,000 orders over 180 seconds,
+approximately 5.56 orders per second.
 
-These results represent local load testing, not real-world delivery
-times or a production SLA.
+All measurements were obtained during local simulations using
+accelerated delivery completion. They are not production SLA guarantees
+or proof of sustained 50,000-order daily throughput.
 
 ## System Architecture
 
@@ -38,38 +49,41 @@ flowchart TD
     D[Rider]
     P[Mock Payment Provider]
 
-    C -->|Place order / Ask support| API
-    R -->|Update order status| API
-    D -->|GPS pings / Accept offers| API
+    C --> API[FastAPI Backend]
+    R --> API
+    D --> API
     P -->|Signed webhook| API
-
-    API[FastAPI Backend]
 
     subgraph PG[PostgreSQL]
         DB[(Users, Orders, Payments, Offers)]
-        Q[(Dispatch Jobs Queue)]
+        Q[(Persistent Dispatch Queue)]
     end
 
-    API -->|Transactional data| DB
+    API --> DB
     API -->|Enqueue READY orders| Q
-    API <-->|Location and presence| REDIS[(Redis GEO)]
+    API <-->|GPS and presence| REDIS[(Redis)]
 
-    Q -->|Claim jobs| W1[Dispatch Worker 1]
-    Q -->|Claim jobs| W2[Dispatch Worker 2]
+    Q --> W1[Dispatch Worker 1]
+    Q --> W2[Dispatch Worker 2]
 
-    W1 -->|Find nearby riders| REDIS
-    W2 -->|Find nearby riders| REDIS
+    W1 --> ENGINE[Dispatch Decision Engine]
+    W2 --> ENGINE
 
-    W1 -->|Create offers safely| DB
-    W2 -->|Create offers safely| DB
+    ENGINE --> BATCH[Route Compatibility]
+    ENGINE --> SURGE[Adaptive Search Radius]
+    ENGINE --> REDIS
+    ENGINE -->|Transactional offers| DB
 
     API <-->|Tool calling| AI[Groq AI]
-    API --> T[Verified Order Facts Tool]
-    T --> DB
-    T --> REDIS
+    API --> FACTS[Verified Order Facts]
+    FACTS --> DB
+    FACTS --> REDIS
 
-    API --> SSE[SSE Tracking Gateway]
-    SSE -->|Live status, location and ETA| C
+    API --> SSE[Live Tracking SSE]
+    SSE --> C
+
+    API --> OPS[Operations Metrics API]
+    OPS --> DASH[Live Operations Centre]
 ```
 
 ## Technology Stack
@@ -77,27 +91,27 @@ flowchart TD
 | Technology | Purpose |
 |---|---|
 | Python | Backend programming |
-| FastAPI | REST APIs and OpenAPI documentation |
-| PostgreSQL | Persistent transactional data and dispatch queue |
-| Redis | Geospatial search, rider presence and rate limiting |
+| FastAPI | REST APIs and OpenAPI |
+| PostgreSQL | Transactions, persistent queue and business data |
+| Redis | Geospatial indexing, rider presence and rate limiting |
 | SQLAlchemy | Asynchronous database operations |
 | Alembic | Database migrations |
-| JWT | Authentication and role-based authorization |
-| SSE | Real-time customer tracking |
+| JWT | Authentication and authorization |
+| SSE | Live customer tracking |
 | Groq | AI tool calling |
-| Docker Compose | Containerized application infrastructure |
+| Docker Compose | Container orchestration |
+| HTML, CSS, JavaScript | Operations monitoring dashboard |
 
-## Core Features
+## Core Requirements
 
-### 1. Authentication and Authorization
+### Authentication and Authorization
 
-- JWT-based authentication.
-- Customer, restaurant, rider and admin roles.
+- JWT authentication with customer, restaurant, rider and admin roles.
 - Resource ownership verification.
-- Request validation and consistent API error responses.
-- Environment-controlled actor creation for competition evaluation.
+- Request validation and consistent error responses.
+- Environment-controlled evaluation actor creation.
 
-### 2. Order Lifecycle
+### Order State Machine
 
 ```mermaid
 flowchart LR
@@ -109,127 +123,75 @@ flowchart LR
     B --> F
 ```
 
-- Illegal state transitions are rejected.
-- Restaurant acceptance requires successful payment.
-- Idempotency keys prevent duplicate order creation.
-- Reusing the same key and request returns the existing order.
-- Reusing the same key with a different payload returns HTTP 409.
+- Illegal transitions are rejected.
+- Idempotency keys are scoped by customer.
+- Atomic insertion and unique constraints prevent duplicate orders.
+- Payment is required before restaurant acceptance.
 - Order events maintain an audit trail.
-- Pickup and delivery require authorized rider assignment.
 
-### 3. Asynchronous Dispatch
+### Asynchronous Dispatch
 
-When a restaurant marks an order READY:
+1. Restaurant marks an order READY.
+2. Order status and dispatch job are committed atomically.
+3. An independent worker claims the job.
+4. Redis GEO identifies nearby online riders.
+5. Capacity and route eligibility are verified.
+6. The rider receives a 30-second offer.
+7. Expired or unsuitable offers are rejected and dispatch is retried.
 
-1. A dispatch job is created in PostgreSQL.
-2. An independent worker claims the job.
-3. Redis GEO identifies nearby online riders.
-4. The worker checks rider availability and remaining capacity.
-5. The nearest eligible rider receives an offer.
-6. The rider has 30 seconds to accept.
-7. Expired offers are rejected and dispatch is retried.
+Dispatch executes outside the HTTP request lifecycle.
 
-Dispatch processing runs outside the HTTP request lifecycle.
+### Concurrency Protection
 
-The order status update and dispatch job creation occur
-within the same database transaction.
-
-### 4. Concurrency Safety
-
-The dispatch system uses multiple layers of protection:
-
-- PostgreSQL row-level locking.
-- SELECT FOR UPDATE SKIP LOCKED for concurrent workers.
-- Unique database constraints on active offers.
+- PostgreSQL row-level locks.
+- SELECT FOR UPDATE SKIP LOCKED for competing workers.
+- Unique constraints on active dispatch offers.
 - Atomic order assignment and rider capacity updates.
 - Capacity reservation through pending offers.
-- Expiry validation during offer acceptance.
+- Consistent order and rider locking.
+- Offer expiry and route compatibility revalidation.
 
-These mechanisms protect against double assignment and
-rider capacity violations.
+### Rider Location Management
 
-#### What happens if two workers process orders simultaneously?
+- Redis GEO stores the latest rider coordinates.
+- Location pings are expected every five seconds.
+- Heartbeat expiry detects riders silent for 60 seconds.
+- Redis pipelines reduce network round trips.
+- Nearby rider queries exclude offline riders.
 
-Workers claim available dispatch jobs using database locks.
-Order and rider rows are locked before assignment-related changes.
+### Live Tracking and ETA
 
-Database constraints provide an additional layer of protection.
-
-#### What happens if a rider accepts an expired offer?
-
-The backend verifies the offer expiry during acceptance.
-An expired offer is rejected with HTTP 409.
-
-The worker can continue dispatching the order to another eligible rider.
-
-### 5. Rider Location Management
-
-- Rider coordinates are stored in Redis GEO.
-- Location updates are expected every 5 seconds.
-- Riders are considered offline after 60 seconds without updates.
-- Nearby riders are searched within an initial radius of 5 km.
-- Offline riders are excluded from dispatch eligibility.
-
-Frequent GPS updates are handled by Redis instead of repeatedly
-writing coordinates into PostgreSQL.
-
-Redis pipelines reduce the number of network round trips.
-
-### 6. Real-Time Tracking and ETA
-
-Customers subscribe to their authorized order through
-Server-Sent Events (SSE).
+Customers subscribe to their order through Server-Sent Events.
 
 Tracking includes:
 
-- Current order status.
+- Order status.
 - Assigned rider.
-- Rider coordinates.
+- Live coordinates.
 - Rider online/offline status.
 - Estimated remaining delivery time.
 
-ETA uses the Haversine distance, an assumed road-distance
-multiplier and estimated travel speed.
+ETA is calculated using Haversine distance, a road-distance
+multiplier and assumed travel speed.
 
-The tracking stream sends updated snapshots and heartbeat messages.
+### Secure Payments
 
-ETA is unavailable when the rider is offline.
+- HMAC-SHA256 webhook signature verification.
+- Timestamp validation.
+- Raw body verification.
+- Payment amount validation.
+- Duplicate and replay rejection.
+- Atomic payment event recording.
 
-### 7. Secure Payment Processing
+### Grounded AI Support
 
-The mock payment webhook uses:
+Groq tool calling identifies the requested order information.
 
-- HMAC-SHA256 signature verification.
-- Raw request body validation.
-- Timestamp verification.
-- Payment amount verification.
-- Unique payment event identifiers.
-- Replay and duplicate payment protection.
+An authorized backend tool retrieves verified order facts.
+Responses are constructed using actual order status, location,
+ETA and operational delay information.
 
-Payment confirmation and payment event recording occur atomically.
-
-Successful payment makes an order eligible for restaurant acceptance.
-It does not automatically represent restaurant acceptance.
-
-### 8. AI-Powered Customer Support
-
-The support API answers questions such as:
-
-- Where is my order?
-- Why is my order late?
-
-Groq tool calling identifies the requested information.
-
-An authorized backend tool retrieves actual order status,
-rider location, ETA and operational delay information.
-
-Responses are constructed from verified data rather than
-invented order information.
-
-A deterministic fallback is available when the AI provider
-is unavailable.
-
-Operational delay classifications include:
+Delay classifications include:
 
 - PAYMENT_PENDING
 - RESTAURANT_ACCEPTANCE_PENDING
@@ -240,45 +202,111 @@ Operational delay classifications include:
 - DELIVERY_IN_PROGRESS
 - NO_ACTIVE_DELAY
 
-These classifications identify current operational bottlenecks.
-Actual lateness cannot be confirmed without a promised delivery deadline.
+A deterministic fallback is available when the AI provider
+is unavailable. No promised delivery SLA is assumed.
 
-## Bonus Feature: Rate Limiting
+## Bonus Features
 
-Redis-based atomic rate limiting protects high-frequency endpoints.
+### 1. Intelligent Route Batching
 
-| Endpoint | Limit per user |
+The dispatch engine evaluates two-order compatibility using:
+
+- Same restaurant and nearby pickup locations.
+- Remaining rider capacity.
+- Delivery destination compatibility.
+- Additional detour thresholds.
+- Estimated distance savings.
+- Optimized delivery sequence.
+
+Compatibility is checked during offer creation and revalidated
+under database locking during acceptance.
+
+A rider-facing endpoint exposes recommended pickup and delivery stops.
+
+#### Verified Example
+
+| Metric | Estimated Distance |
 |---|---:|
-| AI Support | 5 requests/minute |
-| Rider Location | 30 requests/minute |
+| Separate deliveries | 6.64 km |
+| Combined delivery route | 3.80 km |
+| Estimated distance saved | 2.85 km |
+| Estimated reduction | 42.86% |
 
-Exceeding the limit returns HTTP 429 with a Retry-After header.
+This is a synthetic geographical-distance example.
+Savings are calculated using unrounded values, not actual road traffic.
 
-Normal rider location updates every five seconds require
-approximately 12 requests per minute.
+### 2. Surge-Aware Dispatch
+
+The system evaluates:
+
+- Local waiting order demand.
+- Available rider carrying slots.
+- Pending reservations.
+- Dispatch waiting time.
+
+The normal search radius is 5 km. When eligible nearby riders
+are unavailable and surge conditions justify expansion, the
+search can extend to 8 km.
+
+Nearest-rider preference, capacity constraints and route
+compatibility remain enforced.
+
+This implements adaptive rider assignment, not surge pricing.
+
+### 3. Redis Rate Limiting
+
+| Endpoint | Limit |
+|---|---:|
+| AI support | 5 requests per minute per user |
+| Rider location | 30 requests per minute per user |
+
+Redis-backed atomic counters enforce request limits.
+Excess requests return HTTP 429 and Retry-After.
+
+## Live Operations Centre
+
+Dashboard: http://localhost:8000/api/ops/dashboard
+
+The dashboard refreshes aggregate backend metrics every ten seconds:
+
+- Total orders and completed deliveries.
+- Active order pipeline.
+- Pending offers and queued dispatch jobs.
+- Online riders and available carrying slots.
+- Duplicate assignment orders.
+- Current capacity violations.
+- Recorded historical stress test results.
+
+Live statistics are retrieved from PostgreSQL and Redis.
+Historical benchmark results are labelled separately.
+
+The dashboard exposes aggregate demo metrics only and is
+disabled by default outside competition use.
 
 ## API Reference
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | POST | /api/eval/actors | Create evaluation actors |
-| POST | /api/orders | Create an idempotent order |
-| GET | /api/orders/{id} | Retrieve order details |
+| POST | /api/orders | Idempotent order creation |
+| GET | /api/orders/{id} | Retrieve order |
 | POST | /api/orders/{id}/status | Update order status |
-| POST | /api/riders/{id}/location | Update rider location |
+| POST | /api/riders/{id}/location | Ingest rider coordinates |
 | GET | /api/riders/{id}/offers | Retrieve active offers |
-| POST | /api/riders/{id}/offers/{offerId}/accept | Accept a dispatch offer |
-| GET | /api/orders/{id}/track | Live tracking through SSE |
-| POST | /api/payments/webhook | Verify and process payment |
-| POST | /api/support/ask | AI-powered order support |
-| GET | /health | Infrastructure health check |
+| POST | /api/riders/{id}/offers/{offerId}/accept | Accept offer |
+| GET | /api/riders/{id}/route | Recommended delivery route |
+| GET | /api/orders/{id}/track | SSE live tracking |
+| POST | /api/payments/webhook | Verify payment |
+| POST | /api/support/ask | Grounded AI support |
+| GET | /api/ops/metrics | Aggregate operational metrics |
+| GET | /api/ops/dashboard | Operations dashboard |
+| GET | /health | Infrastructure health |
 
-Interactive API documentation:
-http://localhost:8000/docs
+Swagger documentation: http://localhost:8000/docs
 
 ## Evaluation Contract
 
-### Create Evaluation Actors
+### Actor Creation
 
 POST /api/eval/actors
 
@@ -297,9 +325,7 @@ POST /api/eval/actors
 
 Returns actor IDs, JWT tokens and rider capacities.
 
-Protected endpoints require the appropriate bearer token.
-
-### Create an Order
+### Order Creation
 
 POST /api/orders
 
@@ -311,8 +337,6 @@ Idempotency-Key: unique-order-key
 Content-Type: application/json
 ```
 
-Example request:
-
 ```json
 {
   "restaurant_id": "RESTAURANT_UUID",
@@ -323,6 +347,8 @@ Example request:
   "delivery_lng": 77.2200
 }
 ```
+
+Order responses include id, status and total.
 
 ### Payment Webhook
 
@@ -345,8 +371,8 @@ Signature format:
 X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>
 ```
 
-The signed message is the timestamp followed by a period
-and the exact raw request body.
+The signed message is the timestamp, a period, and the exact
+raw request body.
 
 ### Live Tracking
 
@@ -377,36 +403,35 @@ POST /api/support/ask
 
 ### Environment Setup
 
-Create the environment file on first-time setup:
+On first-time setup:
 
 ```bash
 cp .env.example .env
 ```
 
-Configure the database credentials, database URL,
-Redis URL and JWT secret.
+Configure database credentials, database URL, Redis URL,
+JWT secret and optional Groq API credentials.
 
-Generate a secure JWT signing secret:
+Generate a JWT signing secret:
 
 ```bash
 openssl rand -hex 32
 ```
 
-For competition evaluation:
+For competition evaluation and demonstration:
 
 ```env
 ENABLE_EVAL_ACTORS=true
 PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test
+ENABLE_ROUTE_BATCHING=true
+ENABLE_SURGE_DISPATCH=true
+ENABLE_PUBLIC_OPS_DASHBOARD=true
 ```
 
-Configure a Groq API key to enable AI tool calling.
+Never commit the actual .env file or private credentials.
 
-The actual .env file must never be committed to GitHub.
-
-Evaluation mode and the publicly known mock payment secret
-are intended only for competition testing.
-Disable evaluation mode and replace the test secret outside
-the competition environment.
+The known webhook secret, public dashboard and evaluation actor
+endpoint are intended for synthetic competition testing only.
 
 ### Start the Application
 
@@ -414,25 +439,31 @@ the competition environment.
 docker compose up --build -d --scale worker=2
 ```
 
-Verify the running containers:
+### Access Locally
 
-```bash
-docker compose ps
-```
-
-### Access the Application
-
-- API: http://localhost:8000
 - Swagger: http://localhost:8000/docs
+- Operations Centre: http://localhost:8000/api/ops/dashboard
 - Health: http://localhost:8000/health
 
 Database migrations execute during API startup.
 
-## Testing
+## Automated Testing
 
-Enable evaluation mode before running the test scripts.
+| Test | Script | Result |
+|---|---|---|
+| Concurrent dispatch and capacity | test_race.py | Passed |
+| Offer expiry and reassignment | test_offer_expiry.py | Passed |
+| Payment replay and signature security | test_payment_security.py | Passed |
+| Worker outage recovery | test_worker_recovery.py | Passed |
+| Route optimization unit tests | test_batching_algorithm.py | Passed |
+| Live batching and stale route rejection | test_live_batching.py | Passed |
+| Surge-aware dispatch | test_surge_dispatch.py | Passed |
+| Rate limiting | test_rate_limit.py | Passed |
+| Concurrent order idempotency and API contract | test_order_contract.py | Passed |
+| 300-order simulation with bonuses | simulator.py | Passed |
+| 1,000-order extended stress test | simulator.py | Passed |
 
-### Dispatch Concurrency Test
+### Run an Integration Test
 
 ```bash
 docker compose run --rm --no-deps \
@@ -440,94 +471,65 @@ docker compose run --rm --no-deps \
 api python -m scripts.test_race
 ```
 
-Validates:
+Replace the module name to run other API integration tests.
 
-- Competing order assignments.
-- Duplicate acceptance rejection.
-- Rider capacity enforcement.
-- Capacity reuse after delivery.
+### Worker Recovery Test
 
-### Small-Scale Simulation
+Run locally with the API available:
+
+```bash
+python3 scripts/test_worker_recovery.py
+```
+
+This intentionally stops and restarts local dispatch workers.
+Do not run it against an active production environment.
+
+### Competition Benchmark
 
 ```bash
 docker compose run --rm --no-deps \
 -v "$PWD/scripts:/app/scripts:ro" \
 api python -m scripts.simulator \
---riders 10 --orders 20 --arrival-seconds 10
+--riders 100 \
+--orders 300 \
+--arrival-seconds 90 \
+--deadline-seconds 120
 ```
 
-### Large-Scale Simulation
+### Extended Stress Test
 
 ```bash
 docker compose run --rm --no-deps \
 -v "$PWD/scripts:/app/scripts:ro" \
 api python -m scripts.simulator \
---riders 100 --orders 300 --arrival-seconds 90
+--riders 100 \
+--orders 1000 \
+--arrival-seconds 180 \
+--deadline-seconds 240
 ```
 
-### Rate Limiting Test
+## Engineering Decisions
 
-```bash
-docker compose run --rm --no-deps \
--v "$PWD/scripts:/app/scripts:ro" \
-api python -m scripts.test_rate_limit
-```
-
-## Test Results
-
-| Test | Result |
-|---|---|
-| Duplicate order prevention | Passed |
-| Unauthorized access rejection | Passed |
-| Illegal state transition rejection | Passed |
-| Forged payment rejection | Passed |
-| Duplicate payment rejection | Passed |
-| Concurrent assignment safety | Passed |
-| Rider capacity enforcement | Passed |
-| Live location and ETA updates | Passed |
-| AI grounding and prompt injection test | Passed |
-| Rate limiting | Passed |
-| 100-rider, 300-order simulation | Passed |
-
-## Load Test Comparison
-
-| Metric | Small Test | Large Test |
-|---|---:|---:|
-| Riders | 10 | 100 |
-| Orders | 20 | 300 |
-| Orders delivered | 20 | 300 |
-| Duplicate assignments | 0 | 0 |
-| Final capacity violations | 0 | 0 |
-| Errors | 0 | 0 |
-| Median dispatch latency | 0.95s | 0.96s |
-| Simulation completion time | 14.04s | 95.2s |
-
-These measurements were recorded during local development.
-The large-scale benchmark preceded the addition of rate limiting.
-
-## Design Decisions and Trade-offs
-
-- PostgreSQL is the source of truth for transactional business data.
-- Redis handles frequently changing location and presence information.
-- A persistent database-backed queue preserves committed dispatch jobs
-  when workers restart.
-- Independent workers allow dispatch processing to scale horizontally.
-- Database transactions prioritize correctness during concurrent requests.
-- SSE provides lightweight, unidirectional customer tracking.
-- AI responses prioritize factual accuracy over unrestricted generation.
+- Persistent dispatch jobs survive worker unavailability.
+- PostgreSQL transactions protect assignment correctness.
+- Redis handles high-frequency rider location data.
+- Independent workers support horizontal dispatch scaling.
+- Route checks protect against inefficient batching.
+- Adaptive radius searching reduces waiting when nearby capacity is unavailable.
+- Feature flags allow independent feature enablement.
+- Percentile measurements expose dispatch tail latency.
+- Operational metrics provide visibility into system state.
 
 ## Current Limitations and Future Enhancements
 
-- SSE currently uses periodic snapshots; Redis Pub/Sub can improve
-  tracking fan-out at larger scale.
-- ETA is distance-based rather than traffic-aware.
-- Multi-order carrying capacity is supported, but optimized route
-  batching is not yet implemented.
-- Surge-aware rider assignment.
+- Production authentication, registration and payment-provider integration.
+- Traffic-aware navigation and route-aware customer ETA.
+- Recommended delivery sequences are not enforced navigation.
+- SSE uses periodic snapshots; Pub/Sub can improve larger-scale fan-out.
+- Dedicated presence indexes and cached metrics for larger dashboards.
 - Promised delivery deadlines and SLA monitoring.
-- Production login, registration and payment-provider integration.
-- Advanced observability dashboards and alerting.
-- Production-scale infrastructure benchmarking.
+- Sustained production-scale throughput benchmarking.
+- Distributed tracing and centralized observability.
 
 ## Author
 
@@ -535,5 +537,5 @@ The large-scale benchmark preceded the addition of rate limiting.
 
 Built for the Tomato Live backend engineering competition.
 
-*Designed for correctness under concurrency, reliable dispatch
-and transparent customer experiences.*
+*Designed for correctness under concurrency, intelligent dispatch,
+resilient operations and transparent customer experiences.*

@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Tomato Live | Operations Centre</title>
+
+    <style>
+        :root {
+            --bg: #101216;
+            --panel: #191d24;
+            --border: #2c333e;
+            --text: #f1f3f6;
+            --muted: #929baa;
+            --green: #49d69b;
+            --red: #ff6464;
+            --amber: #f6ba62;
+            --blue: #82aaff;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont,
+                         "Segoe UI", sans-serif;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            padding: 22px 5%;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            font-size: 23px;
+            font-weight: 750;
+            letter-spacing: -1px;
+        }
+
+        .brand span { color: var(--red); }
+
+        nav {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        a {
+            text-decoration: none;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        a:hover { color: var(--text); }
+
+        main {
+            max-width: 1400px;
+            margin: auto;
+            padding: 36px 5%;
+        }
+
+        h1 {
+            font-size: clamp(28px, 4vw, 44px);
+            letter-spacing: -2px;
+            margin: 0;
+        }
+
+        h2 {
+            margin: 0 0 24px;
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .sub {
+            color: var(--muted);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .connection {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            margin-right: 6px;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+
+        .connected .dot {
+            background: var(--green);
+            box-shadow: 0 0 12px #49d69b55;
+        }
+
+        .disconnected .dot {
+            background: var(--red);
+        }
+
+        .heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: end;
+            margin-bottom: 28px;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .card, .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 23px;
+        }
+
+        .label {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .value {
+            font-size: clamp(27px, 3vw, 42px);
+            font-weight: 700;
+            letter-spacing: -1.7px;
+            margin: 12px 0 5px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .green { color: var(--green); }
+        .red { color: var(--red); }
+        .amber { color: var(--amber); }
+        .blue { color: var(--blue); }
+
+        .columns {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+
+        .pipeline-row {
+            display: grid;
+            grid-template-columns: 145px 1fr 40px;
+            align-items: center;
+            gap: 12px;
+            margin: 22px 0;
+            font-size: 13px;
+        }
+
+        .track {
+            height: 9px;
+            background: #303741;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .bar {
+            width: 0;
+            height: 100%;
+            border-radius: 20px;
+            transition: width 0.5s;
+        }
+
+        .number {
+            text-align: right;
+            font-weight: 600;
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 14px;
+        }
+
+        .metric-row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .metric-row span { color: var(--muted); }
+
+        .integrity {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+
+        .integrity .value { color: var(--green); }
+
+        .benchmark {
+            border-top: 3px solid var(--red);
+        }
+
+        .benchmark-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+            margin-top: 24px;
+        }
+
+        .benchmark-grid strong {
+            display: block;
+            font-size: 27px;
+            margin-bottom: 7px;
+        }
+
+        button {
+            border: 1px solid var(--border);
+            background: var(--panel);
+            color: var(--text);
+            border-radius: 9px;
+            padding: 10px 17px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        button:hover { border-color: var(--red); }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
+        .error {
+            background: #ff646415;
+            border: 1px solid var(--red);
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 18px;
+            font-size: 14px;
+        }
+
+        footer {
+            text-align: center;
+            color: var(--muted);
+            font-size: 12px;
+            padding: 28px;
+        }
+
+        @media(max-width: 900px) {
+            .grid, .benchmark-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .columns { grid-template-columns: 1fr; }
+        }
+
+        @media(max-width: 500px) {
+            header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .card, .panel { padding: 16px; }
+
+            .pipeline-row {
+                grid-template-columns: 110px 1fr 32px;
+                gap: 8px;
+            }
+
+            main { padding: 24px 4%; }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <div class="brand">🍅 Tomato<span>Live</span></div>
+
+    <nav>
+        <div id="connection" class="connection">
+            <span class="dot"></span>
+            <span id="connectionText">Connecting</span>
+        </div>
+
+        <a href="/docs" target="_blank">API Docs ↗</a>
+        <a href="/health" target="_blank">Health ↗</a>
+    </nav>
+</header>
+
+<main>
+
+    <div class="heading">
+        <div>
+            <h1>Operations Centre</h1>
+            <p class="sub">
+                Real-time order dispatch and fleet monitoring
+            </p>
+        </div>
+
+        <div>
+            <button id="refreshButton">Refresh now</button>
+            <p class="sub" id="updated">Waiting for data...</p>
+        </div>
+    </div>
+
+    <div class="error" id="errorBox" hidden></div>
+
+    <section class="grid">
+
+        <div class="card">
+            <div class="label">Total orders</div>
+            <div class="value" id="total">—</div>
+            <div class="sub">Cumulative database records</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Completed deliveries</div>
+            <div class="value green" id="delivered">—</div>
+            <div class="sub" id="completion">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Awaiting assignment</div>
+            <div class="value amber" id="waiting">—</div>
+            <div class="sub">Ready without an assigned rider</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Online riders</div>
+            <div class="value blue" id="online">—</div>
+            <div class="sub" id="registered">—</div>
+        </div>
+
+    </section>
+
+    <section class="columns">
+
+        <div class="panel">
+            <h2>Active order pipeline</h2>
+
+            <div class="pipeline-row">
+                <span>Placed</span>
+                <div class="track">
+                    <div class="bar" id="placedBar"
+                         style="background: #8293a8"></div>
+                </div>
+                <span class="number" id="placedValue">—</span>
+            </div>
+
+            <div class="pipeline-row">
+                <span>Preparing</span>
+                <div class="track">
+                    <div class="bar" id="preparingBar"
+                         style="background: #82aaff"></div>
+                </div>
+                <span class="number" id="preparingValue">—</span>
+            </div>
+
+            <div class="pipeline-row">
+                <span>Awaiting rider</span>
+                <div class="track">
+                    <div class="bar" id="waitingBar"
+                         style="background: #f6ba62"></div>
+                </div>
+                <span class="number" id="waitingValue">—</span>
+            </div>
+
+            <div class="pipeline-row">
+                <span>Awaiting pickup</span>
+                <div class="track">
+                    <div class="bar" id="pickupBar"
+                         style="background: #5f91eb"></div>
+                </div>
+                <span class="number" id="pickupValue">—</span>
+            </div>
+
+            <div class="pipeline-row">
+                <span>Out for delivery</span>
+                <div class="track">
+                    <div class="bar" id="deliveryBar"
+                         style="background: #49d69b"></div>
+                </div>
+                <span class="number" id="deliveryValue">—</span>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Dispatch & fleet</h2>
+
+            <div class="metric-row">
+                <span>Queued dispatch jobs</span>
+                <strong id="queued">—</strong>
+            </div>
+
+            <div class="metric-row">
+                <span>Pending offers</span>
+                <strong id="pending">—</strong>
+            </div>
+
+            <div class="metric-row">
+                <span>Available carrying slots</span>
+                <strong class="green" id="slots">—</strong>
+            </div>
+
+            <div class="metric-row">
+                <span>Registered riders</span>
+                <strong id="riderTotal">—</strong>
+            </div>
+
+            <div class="metric-row">
+                <span>Cancelled orders</span>
+                <strong id="cancelled">—</strong>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="integrity">
+
+        <div class="card">
+            <div class="label">Duplicate assignment orders</div>
+            <div class="value" id="duplicates">—</div>
+            <div class="sub">Recorded assignment history</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Current capacity violations</div>
+            <div class="value" id="violations">—</div>
+            <div class="sub">Riders exceeding carrying capacity</div>
+        </div>
+
+    </section>
+
+    <section class="panel benchmark">
+
+        <h2>Verified local stress test</h2>
+
+        <p class="sub">
+            Historical benchmark with all three bonus features enabled.
+            Accelerated simulated deliveries — not live metrics.
+        </p>
+
+        <div class="benchmark-grid">
+
+            <div>
+                <strong>1,000 / 1,000</strong>
+                <div class="label">Orders delivered</div>
+            </div>
+
+            <div>
+                <strong>3.76s</strong>
+                <div class="label">P99 dispatch latency</div>
+            </div>
+
+            <div>
+                <strong>184.94s</strong>
+                <div class="label">Simulation completion</div>
+            </div>
+
+            <div>
+                <strong class="green">0</strong>
+                <div class="label">Reported errors</div>
+            </div>
+
+        </div>
+
+    </section>
+
+</main>
+
+<footer>
+    Tomato Live · Aggregate demo metrics · Auto-refresh every 10 seconds
+</footer>
+
+<script>
+
+    const $ = id => document.getElementById(id);
+    const format = value =>
+        new Intl.NumberFormat("en-IN").format(value);
+
+    let busy = false;
+    let timer;
+
+    function setMetric(id, value) {
+        $(id).textContent = format(value);
+    }
+
+    function setIntegrity(id, value) {
+
+        setMetric(id, value);
+
+        $(id).style.color = value === 0
+            ? "var(--green)"
+            : "var(--red)";
+    }
+
+    async function refresh() {
+
+        if (busy) return;
+
+        busy = true;
+        clearTimeout(timer);
+        $("refreshButton").disabled = true;
+
+        const controller = new AbortController();
+
+        const timeout = setTimeout(
+            () => controller.abort(),
+            8000
+        );
+
+        try {
+
+            const response = await fetch(
+                "/api/ops/metrics",
+                {
+                    cache: "no-store",
+                    signal: controller.signal
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(
+                    `Metrics unavailable: HTTP ${response.status}`
+                );
+            }
+
+            const data = await response.json();
+
+            const o = data.orders;
+            const r = data.riders;
+            const d = data.dispatch;
+            const s = o.by_status;
+
+            setMetric("total", o.total);
+            setMetric("delivered", s.DELIVERED);
+            setMetric("waiting", o.awaiting_assignment);
+            setMetric("online", r.online);
+
+            $("registered").textContent =
+                `${format(r.registered)} registered riders`;
+
+            const completion = o.total
+                ? s.DELIVERED / o.total * 100
+                : 0;
+
+            $("completion").textContent =
+                `${completion.toFixed(1)}% of recorded orders`;
+
+            setMetric("queued", d.queued_jobs);
+            setMetric("pending", d.pending_offers);
+            setMetric("slots", r.available_slots);
+            setMetric("riderTotal", r.registered);
+            setMetric("cancelled", s.CANCELLED);
+
+            setIntegrity(
+                "duplicates",
+                d.duplicate_assignment_orders
+            );
+
+            setIntegrity(
+                "violations",
+                r.capacity_violations
+            );
+
+            const stages = {
+                placed: s.PLACED,
+                preparing: s.ACCEPTED,
+                waiting: o.awaiting_assignment,
+                pickup: o.assigned_awaiting_pickup,
+                delivery: s.PICKED_UP
+            };
+
+            const max = Math.max(
+                1,
+                ...Object.values(stages)
+            );
+
+            for (const [key, value] of Object.entries(stages)) {
+
+                $(key + "Value").textContent = format(value);
+
+                $(key + "Bar").style.width =
+                    `${value / max * 100}%`;
+            }
+
+            $("connection").className =
+                "connection connected";
+
+            $("connectionText").textContent = "Live";
+
+            $("updated").textContent =
+                "Updated " +
+                new Date(data.timestamp).toLocaleTimeString();
+
+            $("errorBox").hidden = true;
+
+        } catch (error) {
+
+            $("connection").className =
+                "connection disconnected";
+
+            $("connectionText").textContent = "Disconnected";
+
+            $("errorBox").textContent =
+                "Could not refresh metrics. Displayed values may be outdated.";
+
+            $("errorBox").hidden = false;
+
+        } finally {
+
+            clearTimeout(timeout);
+            busy = false;
+            $("refreshButton").disabled = false;
+
+            timer = setTimeout(refresh, 10000);
+        }
+    }
+
+    $("refreshButton").addEventListener("click", refresh);
+
+    refresh();
+
+</script>
+
+</body>
+</html>
